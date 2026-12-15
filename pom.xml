@@ -10,6 +10,7 @@
     <modules>
         <module>initial-project</module>
         <module>micronaut-guide</module>
+        <module>http-server</module>
     </modules>
 
 </project>

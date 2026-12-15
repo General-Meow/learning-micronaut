@@ -3,6 +3,7 @@
 - This project was init using micronaut cli
   - The cli was installed using homebrew `brew install --cask micronaut-projects/tap/micronaut`
   - You can also install it via sdkman `curl -s https://get.sdkman.io | /opt/homebrew/bin/bash` (`/opt/homebrew/bin/bash` was needed as it requires at least bash v4, you can install new bash in that location using `brew install bash`)
+- You can also use [Micronaut Launch](https://micronaut.io/launch/) to create projects lisk start.spring.io
 - create the project with: `mn create-app com.paulhoang.learning-micronaut --build=maven --lang=java`
 - ensure you've setup intellij to be able to build your micronaut project
   - In the settings ensure that in `Build, Execution, Deployment -> Build Tools -> Maven -> Runner` that the `Delegate IDE build/run actions to maven` is `ENABLED`
@@ -10,10 +11,38 @@
 - There are sub projects in this project under the `sub-projects` directory, these demonstrate other features of micronaut
 - if you want to use graalvm, you will need to install the graalvm with `sdk install java 25.0.5.1-graal`
 - to build the app for graalvm use `mvn package -Dpackaging=native-image`
+- configuration values can be placed into objects just like spring, by using the `@ConfigurationProperty(...)` annotation.
+  - You must ensure that all the properties of the class have getters and setters otherwise the values won't be set
+- You can use `@EachProperty` on a configuration class if you want to get multiple configs for a set of the same properties using a name
+```properties
+stadium.oldtrafford.city=Manchester
+stadium.oldtrafford.size=60000
+stadium.emirates.city=London
+stadium.emirates.size=60000
+```
+- the code to retrieve it
+
+```java
+@EachProperty("stadium")
+class Stadium {
+    String name; //this will hold oldtrafford or emirates
+    String city;
+    Long size;
+}
+
+class Test {
+    @Test
+    void test() {
+      ApplicationContext ctx = ApplicationContext.run(items);
+      Stadium oldtraffordConfiguration = ctx.getBean(StadiumConfiguration.class, Qualifiers.byName("oldtrafford"));
+      Stadium emiratesConfiguration = ctx.getBean(StadiumConfiguration.class, Qualifiers.byName("emirates"));
+    }
+}
+```
 
 ### subprojects
 - initial-project: project that shows a basic controller and test
-- micronaut-guide: goes over `scopes`, `injection`
+- micronaut-guide: goes over `scopes`, `injection`, `configuration`, `management`
   - built using the following
 ```
 mn create-app com.paulhoang.micronaut-guide \
@@ -46,6 +75,37 @@ public class HelloController {
     }
 }
 ```
+
+- You can create a web project by adding the `views-thymeleaf` feature in micronaut launcher
+- You'll need to define `html` files in the views package in `resources`
+  - Then reference the file by returning a `ModelAndView` type in the controller
+
+```java
+import java.net.http.HttpResponse;
+
+@Get
+HttpResponse<?> index(HttpRequest<?> request) {
+  Map<String, Object> model = new HashMap<>();
+  model.put("messageForView", "hello!");
+  //add values into the model for the html file to reference.
+  Object body = new ModelAndView("viewFile.html", model);
+  return HttpResponse.ok(body);
+}
+```
+```html
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<h1 th:text="${messageForView}"></h1>
+</body>
+</html>
+```
+- you can start up a basic web server to display static page with the tool: `jwebserver`, it will allow you to navigate your local directory for html files to load.
+  - start it up and load the `static/cors-example.html` and you'll see in the web console that the js that tries to load contents from the micronaut service is being denied because of cors not being setup
+  - to start it on a different port use `jwebserver -p xxxx`
+- To enable cors, its simply done via configuration properties `micronaut.server.cors.enabled=true`
+  - this setting sets cors globally
+  - it's better to also configure a list of allowed hosts that can access your content, this is done using the property: `micronaut.server.cors.configurations.ui.allowed-origins[0]=http://xxxxx:port`
 
 ### Testing
 
@@ -88,7 +148,7 @@ public class HelloControllerTest {
 - Method injection also requires the method to be annotated with `@Inject`
 
 ### management endpoint
-- accessible if you add the manangement dependency in your pom.xml
+- accessible if you add the management dependency in your pom.xml
 ``` xml
     <dependency>
       <groupId>io.micronaut</groupId>
@@ -96,4 +156,9 @@ public class HelloControllerTest {
       <scope>compile</scope>
     </dependency>
 ```
+- You can change the base uri from which all the management endpoints are based off by adding the configuration: `endpoints.all.path`
+  - `endpoints.all.path` by default is mapped to `/`
+  - `endpoints.all.path` if set, requires a preceeding and trailing `/` e.g. `endpoints.all.path=/blah/`
+  - 
 - the refresh endpoint is accessible on `POST localhost:8080/refresh`
+- the health endpoint is accessible on `GET localhost:8080/health`
